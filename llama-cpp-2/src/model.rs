@@ -166,6 +166,41 @@ impl LlamaModel {
         self.vocab().n_tokens()
     }
 
+    /// The reasoning efforts the model steers between (Raon-1 mini's `low`
+    /// … `max`), each with its steering alpha; empty for a model without
+    /// effort steering.
+    #[must_use]
+    pub fn reasoning_efforts(&self) -> Vec<(String, f32)> {
+        let ptr = self.model.as_ptr();
+        let n = unsafe { llama_cpp_sys_2::llama_model_reasoning_effort_count(ptr) };
+        (0..n)
+            .filter_map(|i| {
+                let name = unsafe { llama_cpp_sys_2::llama_model_reasoning_effort_name(ptr, i) };
+                if name.is_null() {
+                    return None;
+                }
+                let name = unsafe { std::ffi::CStr::from_ptr(name) };
+                let mut alpha = 0.0f32;
+                let ok = unsafe { llama_cpp_sys_2::llama_model_reasoning_effort_alpha(ptr, name.as_ptr(), &mut alpha) };
+                ok.then(|| (name.to_string_lossy().into_owned(), alpha))
+            })
+            .collect()
+    }
+
+    /// The steering alpha of the model's default reasoning effort — what a
+    /// request that names none runs at — or `None` for a model without
+    /// effort steering.
+    #[must_use]
+    pub fn reasoning_effort_default_alpha(&self) -> Option<f32> {
+        let mut alpha = 0.0f32;
+        let ok = unsafe {
+            llama_cpp_sys_2::llama_model_reasoning_effort_alpha(self.model.as_ptr(), std::ptr::null(), &mut alpha)
+        };
+        ok.then_some(alpha)
+    }
+
+    /// The model's embedding width (`n_embd`).
+    ///
     /// This returns a `c_int` for maximum compatibility. Most of the time it can be cast to an i32
     /// without issue.
     #[must_use]

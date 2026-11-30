@@ -90,6 +90,22 @@ impl<'model> LlamaContext<'model> {
         unsafe { llama_cpp_sys_2::llama_n_ubatch(self.context.as_ptr()) }
     }
 
+    /// Steer sequence `seq_id` at `alpha` (a value from
+    /// [`LlamaModel::reasoning_efforts`]): its tokens add alpha times the
+    /// model's steering vector to each steered MoE layer's output. 0, the
+    /// default, leaves the model unchanged; a model without steering ignores
+    /// it. Tokens already in the cache keep the alpha they were read with.
+    ///
+    /// # Panics
+    ///
+    /// If `alpha` is not finite (the engine would throw across the FFI).
+    pub fn set_reasoning_effort_alpha(&mut self, seq_id: i32, alpha: f32) {
+        assert!(alpha.is_finite(), "reasoning effort alpha must be finite");
+        let n_seq = unsafe { llama_cpp_sys_2::llama_n_seq_max(self.context.as_ptr()) };
+        let seq_id = seq_id.clamp(0, i32::try_from(n_seq).unwrap_or(1).max(1) - 1);
+        unsafe { llama_cpp_sys_2::llama_set_reasoning_effort_alpha(self.context.as_mut_ptr(), seq_id, alpha) }
+    }
+
     /// Gets the size of the context.
     #[must_use]
     pub fn n_ctx(&self) -> u32 {
