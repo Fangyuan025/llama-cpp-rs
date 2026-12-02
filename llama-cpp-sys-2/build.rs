@@ -462,6 +462,58 @@ fn detect_emscripten_cmake_toolchain() -> String {
     )
 }
 
+/// Functions a commit carried on top of upstream llama.cpp adds, with what
+/// stands in for each when the llama.cpp being built does not have them.
+///
+/// Reasoning effort steering (Raon-1 mini) is such a commit: a build against a
+/// newer llama.cpp leaves it out when it no longer applies there (Chaty's
+/// runtime packs do). The stand-ins know of no efforts and ignore an alpha,
+/// so the crates still build; `REASONING_EFFORT` says which of the two it is.
+const CARRIED: &[(&str, &str)] = &[
+    (
+        "llama_model_reasoning_effort_count",
+        "pub unsafe fn llama_model_reasoning_effort_count(_model: *const llama_model) -> i32 { 0 }",
+    ),
+    (
+        "llama_model_reasoning_effort_name",
+        "pub unsafe fn llama_model_reasoning_effort_name(_model: *const llama_model, _i: i32) -> *const ::std::os::raw::c_char { ::std::ptr::null() }",
+    ),
+    (
+        "llama_model_reasoning_effort_alpha",
+        "pub unsafe fn llama_model_reasoning_effort_alpha(_model: *const llama_model, _effort: *const ::std::os::raw::c_char, _alpha: *mut f32) -> bool { false }",
+    ),
+    (
+        "llama_set_reasoning_effort_alpha",
+        "pub unsafe fn llama_set_reasoning_effort_alpha(_ctx: *mut llama_context, _seq_id: llama_seq_id, _alpha: f32) {}",
+    ),
+];
+
+/// `carried.rs`: `REASONING_EFFORT`, and a stand-in for each carried function
+/// the generated bindings lack.
+fn carried_stand_ins(generated: &str) -> String {
+    // Formatted or not (bindgen writes tokens apart when rustfmt is absent).
+    let has = |name: &str| {
+        let decl = format!("fn {name}");
+        generated
+            .match_indices(&decl)
+            .any(|(i, _)| generated[i + decl.len()..].trim_start().starts_with('('))
+    };
+    let steering = CARRIED.iter().all(|(name, _)| has(name));
+    let mut out = format!(
+        "/// Whether this llama.cpp has reasoning effort steering (Raon-1 mini).\n\
+         /// Without it the `llama_*reasoning_effort*` functions are stand-ins:\n\
+         /// no model has efforts, and an alpha is ignored.\n\
+         pub const REASONING_EFFORT: bool = {steering};\n"
+    );
+    for (name, stand_in) in CARRIED {
+        if !has(name) {
+            out.push_str(stand_in);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 fn is_hidden(e: &DirEntry) -> bool {
     e.file_name()
         .to_str()
@@ -701,9 +753,12 @@ fn main() {
 
     // Write the generated bindings to an output file
     let bindings_path = out_dir.join("bindings.rs");
+    let generated = bindings.to_string();
     bindings
         .write_to_file(bindings_path)
         .expect("Failed to write bindings");
+    std::fs::write(out_dir.join("carried.rs"), carried_stand_ins(&generated))
+        .expect("Failed to write carried.rs");
 
     println!("cargo:rerun-if-changed=wrapper.h");
     println!("cargo:rerun-if-changed=wrapper_common.h");
