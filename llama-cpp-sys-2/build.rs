@@ -1575,6 +1575,11 @@ fn main() {
                 println!("cargo:rustc-link-lib=framework=Metal");
                 println!("cargo:rustc-link-lib=framework=MetalKit");
             }
+            // ggml-metal reads the GPU's core count from IOKit on macOS, as
+            // its CMakeLists links it there.
+            if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+                println!("cargo:rustc-link-lib=framework=IOKit");
+            }
             println!("cargo:rustc-link-lib=framework=Accelerate");
             println!("cargo:rustc-link-lib=c++");
         }
