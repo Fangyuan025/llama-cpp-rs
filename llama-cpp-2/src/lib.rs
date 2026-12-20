@@ -157,8 +157,10 @@ pub enum DecodeError {
     /// No kv cache slot was available.
     #[error("Decode Error 1: NoKvCacheSlot")]
     NoKvCacheSlot,
-    /// The number of tokens in the batch was 0.
-    #[error("Decode Error -1: n_tokens == 0")]
+    /// llama.cpp refused the batch: it was empty, or a token or position in
+    /// it was invalid (a position the cache already holds, say). The name is
+    /// kept from when an empty batch was the only cause.
+    #[error("Decode Error -1: llama.cpp refused the batch (empty, or an invalid token or position)")]
     NTokensZero,
     /// An unknown error occurred.
     #[error("Decode Error {0}: unknown")]
@@ -171,8 +173,10 @@ pub enum EncodeError {
     /// No kv cache slot was available.
     #[error("Encode Error 1: NoKvCacheSlot")]
     NoKvCacheSlot,
-    /// The number of tokens in the batch was 0.
-    #[error("Encode Error -1: n_tokens == 0")]
+    /// llama.cpp refused the batch: it was empty, or a token or position in
+    /// it was invalid. The name is kept from when an empty batch was the only
+    /// cause.
+    #[error("Encode Error -1: llama.cpp refused the batch (empty, or an invalid token or position)")]
     NTokensZero,
     /// An unknown error occurred.
     #[error("Encode Error {0}: unknown")]

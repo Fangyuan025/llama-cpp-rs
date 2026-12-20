@@ -51,8 +51,13 @@ pub enum MtpSpeculativeError {
 #[derive(Debug)]
 pub struct MtpSpeculative<'model> {
     raw: Ptr<llama_cpp_sys_2::llama_rs_mtp_speculative>,
-    target_context: LlamaContext<'model>,
+    // Fields drop in declaration order, and the draft context must go first:
+    // it is made with the target as its `ctx_other`, and since llama.cpp's
+    // #34202 a draft context allocates its graphs in its target's compute
+    // buffers, so freeing the target while the draft is alive aborts
+    // (`GGML_ASSERT(ctx_children.empty())` in `~llama_context`).
     draft_context: LlamaContext<'model>,
+    target_context: LlamaContext<'model>,
     n_max: usize,
 }
 
@@ -92,8 +97,8 @@ impl<'model> MtpSpeculative<'model> {
 
         Ok(Self {
             raw,
-            target_context,
             draft_context,
+            target_context,
             n_max,
         })
     }

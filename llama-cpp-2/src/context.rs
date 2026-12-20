@@ -112,6 +112,17 @@ impl<'model> LlamaContext<'model> {
         unsafe { llama_cpp_sys_2::llama_n_ctx(self.context.as_ptr()) }
     }
 
+    /// The recurrent-state snapshots per sequence this context keeps to roll
+    /// back to, as llama.cpp settled them: 0 when the model's architecture
+    /// cannot roll its recurrent layers back, whatever was asked for with
+    /// [`LlamaContextParams::with_n_rs_seq`](crate::context::params::LlamaContextParams::with_n_rs_seq).
+    /// Without them a hybrid or recurrent model refuses to drop the end of a
+    /// sequence, so a run of guesses only partly accepted cannot be taken back.
+    #[must_use]
+    pub fn n_rs_seq(&self) -> u32 {
+        unsafe { llama_cpp_sys_2::llama_n_rs_seq(self.context.as_ptr()) }
+    }
+
     /// Decodes the batch.
     ///
     /// # Errors
